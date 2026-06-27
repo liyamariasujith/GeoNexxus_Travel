@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome | GeoNexus Travel{% endblock %}
+
+{% block header %}
+<header class="app-header index-header">
+    <div class="header-container">
+        <a href="{{ url_for('index') }}" class="brand-logo index-logo">
+            GeoNexus 🗺️
+        </a>
+        <div class="profile-welcome">
+            <span class="user-greeting">Welcome, <strong class="glow-text">Traveler</strong></span>
+        </div>
+    </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="auth-layout">
+    <!-- Glassmorphic Sidebar (20% width) -->
+    <aside class="glass-card auth-sidebar">
+        <h3 class="sidebar-brand-title">GeoNexus</h3>
+        <p class="sidebar-brand-desc">Configure your session parameters to begin.</p>
+        <div class="sidebar-tabs">
+            <button class="sidebar-tab {% if active_tab == 'welcome' or not active_tab %}active{% endif %}" data-tab="welcome">
+                <span class="tab-icon">🧭</span> Explore
+            </button>
+            <button class="sidebar-tab {% if active_tab == 'login' %}active{% endif %}" data-tab="login">
+                <span class="tab-icon">🔒</span> Sign In
+            </button>
+            <button class="sidebar-tab {% if active_tab == 'register' %}active{% endif %}" data-tab="register">
+                <span class="tab-icon">➕</span> Sign Up
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Panels (80% width) -->
+    <main class="auth-main-panels">
+        <!-- Panel 1: Welcome -->
+        <div class="content-panel {% if active_tab == 'welcome' or not active_tab %}active{% endif %}" id="panel-welcome">
+            <div class="hero-section" style="padding: 2rem 0;">
+                <h1 class="hero-title">Navigate Your World with <span class="gradient-text">Precision</span></h1>
+                <p class="hero-subtitle">
+                    Welcome to GeoNexus. Structure your trips, manage budgets, track durations, and ground your itineraries with rich context. A workspace crafted for the modern voyager.
+                </p>
+                <div class="hero-actions">
+                    <button class="btn btn-primary btn-large tab-trigger" data-target="register">Get Started Now</button>
+                    <button class="btn btn-secondary btn-large tab-trigger" data-target="login">Access Workspace</button>
+                </div>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-card glass-card">
+                    <div class="feature-icon">✈</div>
+                    <h3 class="feature-title">Seamless Trip Orchestration</h3>
+                    <p class="feature-description">
+                        Organize destination logs, budget calculations, and duration parameters in a single glassmorphic panel.
+                    </p>
+                </div>
+                <div class="feature-card glass-card">
+                    <div class="feature-icon">🗃</div>
+                    <h3 class="feature-title">Knowledge Grounding</h3>
+                    <p class="feature-description">
+                        Attach source data, documents, flight metadata, and local facts directly to each trip record.
+                    </p>
+                </div>
+                <div class="feature-card glass-card">
+                    <div class="feature-icon">🔒</div>
+                    <h3 class="feature-title">Advanced Cryptography</h3>
+                    <p class="feature-description">
+                        All credentials are encrypted using state-of-the-art PBKDF2 secure password hashing algorithms.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 2: Login -->
+        <div class="content-panel {% if active_tab == 'login' %}active{% endif %}" id="panel-login">
+            <div class="glass-card auth-card">
+                <h2 class="auth-title">Access <span class="gradient-text">Workspace</span></h2>
+                <p class="auth-subtitle">Welcome back. Enter your credentials to initialize session.</p>
+
+                <form action="{{ url_for('login') }}" method="POST" class="auth-form" id="login-form">
+                    <div class="form-group">
+                        <label for="username_login">Username</label>
+                        <input type="text" id="username_login" name="username" class="form-input" 
+                               autocomplete="username" required minlength="3" maxlength="80"
+                               placeholder="e.g. wanderlust26" aria-describedby="username-login-hint">
+                        <span id="username-login-hint" class="input-hint">Your unique username identifier.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password_login">Password</label>
+                        <input type="password" id="password_login" name="password" class="form-input" 
+                               autocomplete="current-password" required minlength="6"
+                               placeholder="••••••••" aria-describedby="password-login-hint">
+                        <span id="password-login-hint" class="input-hint">Minimum 6 characters.</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-submit">Sign In</button>
+                </form>
+                
+                <div class="auth-footer">
+                    <p>New to GeoNexus? <button class="link-btn tab-trigger" data-target="register">Create an account</button></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 3: Register -->
+        <div class="content-panel {% if active_tab == 'register' %}active{% endif %}" id="panel-register">
+            <div class="glass-card auth-card">
+                <h2 class="auth-title">Initialize <span class="gradient-text">Account</span></h2>
+                <p class="auth-subtitle">Create a secure traveler profile to start planning.</p>
+
+                <form action="{{ url_for('register') }}" method="POST" class="auth-form" id="register-form">
+                    <div class="form-group">
+                        <label for="name_reg">Full Name</label>
+                        <input type="text" id="name_reg" name="name" class="form-input" 
+                               autocomplete="name" required minlength="2" maxlength="120"
+                               placeholder="e.g. Liam Maria Sujith" aria-describedby="name-reg-hint">
+                        <span id="name-reg-hint" class="input-hint">Your name as visible in the profile.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="username_reg">Username</label>
+                        <input type="text" id="username_reg" name="username" class="form-input" 
+                               autocomplete="username" required minlength="3" maxlength="80"
+                               placeholder="e.g. geonexus_dev" aria-describedby="username-reg-hint">
+                        <span id="username-reg-hint" class="input-hint">Alphanumeric, 3-80 characters.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password_reg">Password</label>
+                        <input type="password" id="password_reg" name="password" class="form-input" 
+                               autocomplete="new-password" required minlength="6"
+                               placeholder="••••••••" aria-describedby="password-reg-hint">
+                        <span id="password-reg-hint" class="input-hint">Choose a strong password (minimum 6 characters).</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="bio_reg">Biography / Travel Ethos</label>
+                        <textarea id="bio_reg" name="bio" class="form-input textarea-input" rows="3"
+                                  placeholder="Tell us about your travel style, favorite environments, or goals..."
+                                  aria-describedby="bio-reg-hint"></textarea>
+                        <span id="bio-reg-hint" class="input-hint">Optional. Describe your travel aspirations.</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-submit">Register Account</button>
+                </form>
+
+                <div class="auth-footer">
+                    <p>Already registered? <button class="link-btn tab-trigger" data-target="login">Sign In instead</button></p>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

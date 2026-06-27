@@ -1,0 +1,578 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | GeoNexus Travel{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+    <!-- Sidebar: User Details & Navigation Menu -->
+    <aside class="dashboard-sidebar glass-card">
+        <!-- Top Profile Block -->
+        <div class="sidebar-profile-block">
+            <div class="profile-header">
+                <div class="profile-avatar">
+                    {{ current_user.name[0] | upper if current_user.name else 'U' }}
+                </div>
+                <div class="profile-meta">
+                    <h2 class="profile-name">{{ current_user.name }}</h2>
+                    <p class="profile-username">@{{ current_user.username }}</p>
+                </div>
+            </div>
+            {% if current_user.bio %}
+                <p class="profile-bio">{{ current_user.bio }}</p>
+            {% else %}
+                <p class="profile-bio placeholder-bio">No biography provided.</p>
+            {% endif %}
+        </div>
+
+        <!-- Vertical Navigation Menu -->
+        <nav class="sidebar-navigation">
+            <ul class="sidebar-nav-list">
+                <li>
+                    <button class="dashboard-nav-tab active" data-tab="collections">
+                        <span class="tab-emoji">🛄</span> My Collections
+                    </button>
+                </li>
+                <li>
+                    <button class="dashboard-nav-tab" data-tab="vault">
+                        <span class="tab-emoji">📂</span> Knowledge Vault
+                    </button>
+                </li>
+                <li>
+                    <button class="dashboard-nav-tab" data-tab="concierge">
+                        <span class="tab-emoji">🤖</span> AI Concierge
+                    </button>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Stats low-profile footer strip -->
+        <div class="sidebar-stats-footer">
+            <div class="stat-item">
+                <span class="stat-value">{{ trips | length }}</span>
+                <span class="stat-label">Trips Planned</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value">
+                    ${{ "{:,.0f}".format(trips | map(attribute='budget') | sum) if trips else '0' }}
+                </span>
+                <span class="stat-label">Total Budget</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Display Panels on Right -->
+    <main class="dashboard-main-panels">
+        
+        <!-- PANEL 1: My Collections (Active) -->
+        <div class="dashboard-panel active" id="panel-collections">
+            <!-- Add Trip Form at the top of collections -->
+            <div class="glass-card inline-form-card">
+                <h3 class="card-title">Add <span class="gradient-text">New Trip Parameters</span></h3>
+                <form action="{{ url_for('new_trip') }}" method="POST" class="inline-trip-form" id="trip-form">
+                    <div class="form-row-triple">
+                        <div class="form-group">
+                            <label for="destination">Destination</label>
+                            <input type="text" id="destination" name="destination" class="form-input" 
+                                   required minlength="2" placeholder="e.g. Kyoto, Japan">
+                        </div>
+                        <div class="form-group">
+                            <label for="budget">Budget (USD)</label>
+                            <input type="number" id="budget" name="budget" class="form-input" 
+                                   required min="0" step="0.01" placeholder="3200">
+                        </div>
+                        <div class="form-group">
+                            <label for="duration_days">Duration (Days)</label>
+                            <input type="number" id="duration_days" name="duration_days" class="form-input" 
+                                   required min="1" placeholder="10">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-submit">Create Trip Log</button>
+                </form>
+            </div>
+
+            <!-- List of Trips -->
+            <h2 class="section-title text-white" style="margin-top: 2rem; margin-bottom: 1.5rem;">Your Travel Log</h2>
+            {% if trips %}
+                <div class="trips-grid">
+                    {% for trip in trips %}
+                        <div class="glass-card trip-card">
+                            <div class="trip-card-header">
+                                <h3 class="trip-destination">{{ trip.destination }}</h3>
+                                <span class="trip-days">{{ trip.duration_days }} Days</span>
+                            </div>
+                            <div class="trip-card-body">
+                                <div class="trip-metric">
+                                    <span class="metric-label">Estimated Budget</span>
+                                    <span class="metric-value">${{ "{:,.2f}".format(trip.budget) }}</span>
+                                </div>
+                                <div class="trip-metric">
+                                    <span class="metric-label">Grounding Documents</span>
+                                    <span class="metric-value">{{ trip.grounding_data | length }} items</span>
+                                </div>
+                            </div>
+                            <div class="trip-card-actions" style="display: flex; gap: 0.5rem;">
+                                <a href="{{ url_for('trip_detail', trip_id=trip.id) }}" class="btn btn-secondary btn-block" style="flex: 4;">
+                                    Explore & Ground Data →
+                                </a>
+                                <button onclick="deleteTrip({{ trip.id }})" class="btn btn-secondary" style="flex: 1; border-color: rgba(239, 68, 68, 0.4); color: #ef4444;" title="Delete Trip">
+                                    🗑️
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="glass-card empty-state">
+                    <div class="empty-icon">🗺</div>
+                    <h3>No Trips Logged Yet</h3>
+                    <p>Welcome to GeoNexus workspace. Fill in the "Add New Trip Parameters" form above to generate your initial travel node.</p>
+                </div>
+            {% endif %}
+            
+        </div>
+
+        <!-- PANEL 2: Knowledge Vault -->
+        <div class="dashboard-panel" id="panel-vault">
+            <div class="glass-card vault-summary-card">
+                <h2 class="card-title">Knowledge <span class="gradient-text">Vault Hub</span></h2>
+                <p class="form-instructions">Search and index structural grounding context linked to all active travel plans.</p>
+                
+                <div class="vault-search-box" style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+                    <select id="vault-trip-filter" class="form-input" style="flex: 1; max-width: 250px;" onchange="filterVault()">
+                        <option value="all">All Trips</option>
+                        {% for trip in trips %}
+                            <option value="{{ trip.id }}">{{ trip.destination }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" id="vault-search" class="form-input" style="flex: 2;" placeholder="Filter grounding documents by title or text content..." onkeyup="filterVault()">
+                </div>
+
+                <div class="vault-grid" id="vault-grid">
+                    {% set ns = namespace(has_grounding=false) %}
+                    {% for trip in trips %}
+                        {% for data in trip.grounding_data %}
+                            {% if data.status != 'Rejected' %}
+                                {% set ns.has_grounding = true %}
+                                <article class="glass-card vault-item-card" data-title="{{ data.content_title | lower }}" data-content="{{ data.raw_text_content | lower }}" data-trip-id="{{ trip.id }}">
+                                    <header class="vault-item-header">
+                                        <span class="vault-item-tag">{{ trip.destination }}</span>
+                                        <h4 class="vault-item-title">{{ data.content_title }}</h4>
+                                    </header>
+                                    <div class="vault-item-body">
+                                        <p class="vault-item-preview">{{ data.raw_text_content[:150] }}{% if data.raw_text_content | length > 150 %}...{% endif %}</p>
+                                    </div>
+                                    <footer class="vault-item-footer">
+                                        <a href="{{ url_for('trip_detail', trip_id=trip.id) }}" class="link-accent">Open Parent Trip →</a>
+                                    </footer>
+                                </article>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                    
+                    <div class="empty-vault" id="empty-vault-message" style="display: {% if ns.has_grounding %}none{% else %}block{% endif %}; grid-column: 1 / -1; text-align: center; padding: 3rem 1rem;">
+                        <div class="empty-icon">📂</div>
+                        <h3>No Context Documents Found</h3>
+                        <p>To ground your travel nodes, open a trip from the Collections panel and attach documentation context.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 3: AI Concierge -->
+        <div class="dashboard-panel" id="panel-concierge">
+            <div class="glass-card concierge-card">
+                <div class="concierge-header">
+                    <div class="concierge-avatar">🤖</div>
+                    <div class="concierge-title-block">
+                        <h3 class="concierge-title">AI Travel Concierge</h3>
+                        <p class="concierge-status">Online • Grounded on Workspace Data</p>
+                    </div>
+                    {% if trips %}
+                        <div class="concierge-trip-selector" style="margin-left: auto; display: flex; align-items: center; gap: 0.5rem;">
+                            <label for="concierge-trip-id" style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0;">Target Trip:</label>
+                            <select id="concierge-trip-id" class="form-input" style="width: auto; display: inline-block; padding: 0.35rem 1rem; font-size: 0.85rem; height: auto;">
+                                {% for trip in trips %}
+                                    <option value="{{ trip.id }}">{{ trip.destination }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="btn btn-secondary" onclick="generatePreTravelBriefing()" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; margin-left: 0.5rem;">✈️ Generate Pre-Travel Briefing</button>
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <div style="padding: 0 1.5rem; margin-bottom: 0.5rem; display: flex; justify-content: flex-end;">
+                    <label class="toggle-switch" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" id="bypass-vault-toggle" style="width: 16px; height: 16px; accent-color: var(--brand-accent);">
+                        <span style="font-size: 0.85rem; color: var(--text-secondary);">🌐 Open Discovery Mode (Bypass Vault)</span>
+                    </label>
+                </div>
+                
+                <div class="concierge-chat-feed" id="concierge-chat-feed">
+                    <div class="chat-message assistant">
+                        <p class="message-text">Hello, Traveler! I have successfully indexed your travel records. I am ready to process queries grounded on your active trips and Attached Grounding Data.</p>
+                    </div>
+                    
+                    {% if trips %}
+                        <div class="chat-message assistant">
+                            <p class="message-text">You currently have <strong>{{ trips | length }} active trips</strong> loaded. Ask me questions like:
+                            <br>• <em>"What are the best places to visit here?"</em>
+                            <br>• <em>"What are some local customs I should be aware of?"</em></p>
+                        </div>
+                    {% else %}
+                        <div class="chat-message assistant">
+                            <p class="message-text">You don't have any trips logged yet. Try creating a trip and adding grounding facts to enable full automated reasoning!</p>
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <form class="concierge-chat-input-form" onsubmit="sendConciergeMessage(event)">
+                    <input type="text" id="chat-input" class="form-input" placeholder="Query your travel parameters or itineraries..." required>
+                    <button type="submit" class="btn btn-primary">Query</button>
+                </form>
+                
+                <!-- Real-time Performance Telemetry Tracker -->
+                <div id="telemetry-banner" style="display: flex; margin-top: 1rem; padding: 0.6rem 1rem; border-radius: 8px; font-size: 0.8rem; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; color: var(--text-secondary);">
+                        <span style="font-size: 0.9rem;">⚡</span> <span>Latency:</span>
+                        <strong id="telemetry-latency" style="color: #10b981; text-shadow: 0 0 8px rgba(16, 185, 129, 0.4);">-- ms</strong>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 1rem; color: var(--text-secondary);">
+                        <div style="display: inline-block;">
+                            <span>Prompt:</span>
+                            <strong id="telemetry-input-tokens" style="color: #60a5fa;">--</strong> <span style="font-size: 0.75rem; color: rgba(255,255,255,0.4);">tkn</span>
+                        </div>
+                        <div style="display: inline-block; margin-left: 10px;">
+                            <span>Response:</span>
+                            <strong id="telemetry-output-tokens" style="color: #c084fc;">--</strong> <span style="font-size: 0.75rem; color: rgba(255,255,255,0.4);">tkn</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- NEW: Vibe Roulette Widget -->
+            <div class="glass-card roulette-card" style="margin-top: 1.5rem; text-align: center; padding: 2.5rem;">
+                <h3 class="card-title">Vibe <span class="gradient-text">Roulette</span></h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.95rem;">Spin the wheel to rediscover a random memory or context from your Knowledge Vault powered by Gemini.</p>
+                
+                <div style="position: relative; width: 300px; height: 300px; margin: 0 auto;">
+                    <!-- Static glowing triangular pointer marker -->
+                    <div style="position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 25px solid #fff; z-index: 10; filter: drop-shadow(0 0 10px rgba(255,255,255,0.8));"></div>
+                    
+                    <!-- The spinning wheel -->
+                    <div id="roulette-wheel" style="width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(
+                        #a855f7 0deg 45deg,
+                        #ec4899 45deg 90deg,
+                        #a855f7 90deg 135deg,
+                        #ec4899 135deg 180deg,
+                        #a855f7 180deg 225deg,
+                        #ec4899 225deg 270deg,
+                        #a855f7 270deg 315deg,
+                        #ec4899 315deg 360deg
+                    ); border: 4px solid rgba(255,255,255,0.2); box-shadow: 0 0 30px rgba(236, 72, 153, 0.4); transform-origin: center center;">
+                    </div>
+                    
+                    <!-- Center Spin Button -->
+                    <button class="btn btn-primary" id="roulette-spin-btn" onclick="spinVibeRoulette()" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; border-radius: 50%; background: #111; border: 3px solid #ec4899; color: #fff; font-size: 2rem; cursor: pointer; box-shadow: 0 0 15px rgba(0,0,0,0.5); z-index: 5; display: flex; align-items: center; justify-content: center; transition: background 0.2s;">
+                        🎲
+                    </button>
+                </div>
+
+                <!-- Display area for the random memory -->
+                <div id="roulette-result" style="opacity: 0; margin-top: 2rem; transition: opacity 0.5s ease; background: rgba(255,255,255,0.05); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
+                    <h4 id="roulette-dest" class="gradient-text" style="margin-bottom: 0.5rem; font-size: 1.2rem;"></h4>
+                    <p id="roulette-quote" style="color: #fff; font-style: italic; font-size: 1rem; line-height: 1.5;"></p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+
+<!-- Welcome Modal -->
+<div id="welcome-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 9999; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.5s ease;">
+    <div class="glass-card" style="max-width: 500px; width: 90%; text-align: center; padding: 3rem 2rem; transform: translateY(20px); transition: transform 0.5s ease;" id="welcome-modal-content">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">🌍</div>
+        <h2 style="font-size: 2rem; margin-bottom: 1rem; color: #fff;">Welcome to <span class="logo-accent">Geo</span>Nexus</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 2rem; line-height: 1.6;">Your unified workspace for intelligent travel node management and AI-grounded itinerary planning.</p>
+        <button class="btn btn-primary" onclick="closeWelcomeModal()" style="padding: 0.75rem 2rem; font-size: 1.1rem; border-radius: 30px; border: none; cursor: pointer;">Initialize Workspace</button>
+    </div>
+</div>
+
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+    // 1. Dashboard Tab Swapper
+    const dashboardTabs = document.querySelectorAll('.dashboard-nav-tab');
+    const dashboardPanels = document.querySelectorAll('.dashboard-panel');
+
+    dashboardTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            dashboardTabs.forEach(t => t.classList.remove('active'));
+            dashboardPanels.forEach(p => p.classList.remove('active'));
+
+            tab.classList.add('active');
+            const targetPanel = document.getElementById(`panel-${tab.dataset.tab}`);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+            }
+        });
+    });
+
+    // 2. Vault filter fuzzy search & trip filter
+    function filterVault() {
+        const query = document.getElementById('vault-search').value.toLowerCase();
+        const tripFilter = document.getElementById('vault-trip-filter') ? document.getElementById('vault-trip-filter').value : 'all';
+        const cards = document.querySelectorAll('.vault-item-card');
+        let visibleCount = 0;
+        
+        cards.forEach(card => {
+            const title = card.dataset.title;
+            const content = card.dataset.content;
+            const tripId = card.dataset.tripId;
+            
+            const textMatch = title.includes(query) || content.includes(query);
+            const tripMatch = tripFilter === 'all' || tripId === tripFilter;
+
+            if (textMatch && tripMatch) {
+                card.style.display = 'flex';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        const emptyMsg = document.getElementById('empty-vault-message');
+        if (emptyMsg) {
+            emptyMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
+        }
+    }
+
+     async function sendConciergeMessage(event) {
+        event.preventDefault();
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        const tripSelect = document.getElementById('concierge-trip-id');
+        const tripId = tripSelect ? tripSelect.value : null;
+        const bypassVault = document.getElementById('bypass-vault-toggle') ? document.getElementById('bypass-vault-toggle').checked : false;
+        
+        if (!text) return;
+
+        const feed = document.getElementById('concierge-chat-feed');
+        
+        // Add User Message
+        const userDiv = document.createElement('div');
+        userDiv.className = 'chat-message user';
+        userDiv.innerHTML = `<p class="message-text">${escapeHtml(text)}</p>`;
+        feed.appendChild(userDiv);
+        input.value = '';
+        feed.scrollTop = feed.scrollHeight;
+
+        // Add Bot Loading State
+        const botDiv = document.createElement('div');
+        botDiv.className = 'chat-message assistant typing';
+        botDiv.innerHTML = `<p class="message-text"><em>GeoNexus Agent is ${bypassVault ? 'searching global knowledge' : 'analyzing vault guides'}...</em></p>`;
+        feed.appendChild(botDiv);
+        feed.scrollTop = feed.scrollHeight;
+
+        try {
+            const response = await fetch('/api/agent/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    trip_id: tripId,
+                    message: text,
+                    bypass_vault: bypassVault
+                })
+            });
+            const data = await response.json();
+            
+            // Remove typing indicator content and place response text
+            botDiv.classList.remove('typing');
+            if (data.reply) {
+                botDiv.innerHTML = `<p class="message-text">${escapeHtml(data.reply).replace(/\n/g, '<br>')}</p>`;
+                
+                // Add Save to Vault button
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-secondary';
+                btn.style.marginTop = '10px';
+                btn.style.fontSize = '0.8rem';
+                btn.style.padding = '0.3rem 0.8rem';
+                btn.innerHTML = '💾 Save to Vault';
+                btn.onclick = async () => {
+                    if (!tripId) {
+                        alert('Please select a target trip from the dropdown above to save this document.');
+                        return;
+                    }
+                    btn.innerHTML = '💾 Saving...';
+                    btn.disabled = true;
+                    try {
+                        const res = await fetch('/api/knowledge/add', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ trip_id: tripId, content_title: `Q: ${text}`, raw_text_content: data.reply })
+                        });
+                        const resData = await res.json();
+                        if (resData.success) {
+                            btn.innerHTML = '✅ Saved';
+                            btn.classList.replace('btn-secondary', 'btn-primary');
+                            setTimeout(() => location.reload(), 500);
+                        } else {
+                            alert(resData.error || 'Failed to save');
+                            btn.innerHTML = '💾 Save to Vault';
+                            btn.disabled = false;
+                        }
+                    } catch (err) {
+                        alert('Network error');
+                        btn.innerHTML = '💾 Save to Vault';
+                        btn.disabled = false;
+                    }
+                };
+                botDiv.appendChild(btn);
+                
+                // Update real-time performance telemetry tracker
+                const telemetryBanner = document.getElementById('telemetry-banner');
+                if (telemetryBanner && data.latency_ms !== undefined) {
+                    document.getElementById('telemetry-latency').textContent = `${data.latency_ms} ms`;
+                    document.getElementById('telemetry-input-tokens').textContent = data.prompt_tokens || 0;
+                    document.getElementById('telemetry-output-tokens').textContent = data.candidates_tokens || 0;
+                    telemetryBanner.style.display = 'flex';
+                }
+            } else if (data.error) {
+                botDiv.innerHTML = `<p class="message-text" style="color: var(--brand-danger);">Error: ${escapeHtml(data.error)}</p>`;
+            } else {
+                botDiv.innerHTML = `<p class="message-text" style="color: var(--brand-danger);">An unexpected response occurred.</p>`;
+            }
+        } catch (err) {
+            botDiv.classList.remove('typing');
+            botDiv.innerHTML = `<p class="message-text" style="color: var(--brand-danger);">Network Error: Could not connect to AI Concierge API.</p>`;
+        }
+        feed.scrollTop = feed.scrollHeight;
+    }
+
+    // 4. Vibe Roulette Logic
+    let currentRotation = 0;
+    
+    async function spinVibeRoulette() {
+        const wheel = document.getElementById('roulette-wheel');
+        const btn = document.getElementById('roulette-spin-btn');
+        const resultBox = document.getElementById('roulette-result');
+        
+        // Hide previous result
+        resultBox.style.opacity = '0';
+        
+        // Disable button during spin
+        btn.disabled = true;
+        
+        // Calculate random rotations (min 5 spins + random degrees)
+        const randomDeg = Math.floor(Math.random() * 360) + (360 * 5);
+        currentRotation += randomDeg;
+        
+        // Apply spin transition
+        wheel.style.transition = 'transform 4s cubic-bezier(0.1, 0.8, 0.3, 1)';
+        wheel.style.transform = `rotate(${currentRotation}deg)`;
+        
+        // Immediately fire the fetch request while the wheel is spinning
+        let rouletteDataPromise = fetch('/api/agent/roulette', { method: 'POST' })
+            .then(res => res.json())
+            .catch(err => ({ error: 'Network Error' }));
+        
+        // Wait exactly 4 seconds for spin animation to complete
+        setTimeout(async () => {
+            try {
+                const data = await rouletteDataPromise;
+                btn.disabled = false;
+                
+                if (data.error && data.error !== 'Network Error') {
+                    document.getElementById('roulette-dest').textContent = 'No records found';
+                    document.getElementById('roulette-quote').textContent = data.error;
+                } else if (data.error === 'Network Error') {
+                    document.getElementById('roulette-dest').textContent = 'Network Error';
+                    document.getElementById('roulette-quote').textContent = 'Failed to fetch roulette data.';
+                } else {
+                    document.getElementById('roulette-dest').textContent = `✨ ${data.destination} - ${data.title} ✨`;
+                    document.getElementById('roulette-quote').textContent = `"${data.quote}"`;
+                }
+                
+                resultBox.style.opacity = '1';
+                
+            } catch (err) {
+                btn.disabled = false;
+                document.getElementById('roulette-dest').textContent = 'Network Error';
+                document.getElementById('roulette-quote').textContent = 'Failed to fetch roulette data.';
+                resultBox.style.opacity = '1';
+            }
+        }, 4000);
+    }
+
+    function escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // 6. Pre-Travel Briefing Logic
+    function generatePreTravelBriefing() {
+        const input = document.getElementById('chat-input');
+        input.value = `Generate Pre-Travel Briefing`;
+        
+        // Trigger automated prompt
+        sendConciergeMessage({ preventDefault: () => {} });
+    }
+
+    // 7. Delete Trip Logic
+    async function deleteTrip(tripId) {
+        if (!confirm("Are you sure you want to permanently delete this trip and all its grounding data?")) {
+            return;
+        }
+        
+        try {
+            const res = await fetch(`/api/trips/${tripId}`, {
+                method: 'DELETE'
+            });
+            const data = await res.json();
+            if (data.error) {
+                alert("Error deleting trip: " + data.error);
+            } else {
+                location.reload();
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Failed to delete trip due to a network error.");
+        }
+    }
+
+    // 8. Welcome Modal Logic
+    window.addEventListener('DOMContentLoaded', () => {
+        if (!sessionStorage.getItem('geonexus_welcome_shown')) {
+            const modal = document.getElementById('welcome-modal');
+            const content = document.getElementById('welcome-modal-content');
+            modal.style.display = 'flex';
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                content.style.transform = 'translateY(0)';
+            }, 50);
+        }
+    });
+
+    function closeWelcomeModal() {
+        const modal = document.getElementById('welcome-modal');
+        const content = document.getElementById('welcome-modal-content');
+        modal.style.opacity = '0';
+        content.style.transform = 'translateY(20px)';
+        setTimeout(() => {
+            modal.style.display = 'none';
+            sessionStorage.setItem('geonexus_welcome_shown', 'true');
+        }, 500);
+    }
+</script>
+{% endblock %}

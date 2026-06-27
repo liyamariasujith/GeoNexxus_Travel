@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}Trip Details - {{ trip.destination }} | GeoNexus Travel{% endblock %}
+
+{% block content %}
+<div class="detail-header-bar">
+    <a href="{{ url_for('index') }}" class="back-link">← Return to Dashboard</a>
+    <h1 class="detail-title">Workspace: <span class="gradient-text">{{ trip.destination }}</span></h1>
+</div>
+
+<div class="knowledge-vault-container" style="display: flex; gap: 30px; margin: 1.5rem 2rem;">
+    <!-- Left Column: Grounding Data Form -->
+    <div class="kv-left-column" style="flex: 1; display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <div class="glass-card trip-metrics-card">
+            <h3 class="card-title">Trip Metadata</h3>
+            <div class="metrics-list" style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <div class="metric-row">
+                    <span class="label">Destination:</span>
+                    <strong class="value glow-text">{{ trip.destination }}</strong>
+                </div>
+                <div class="metric-row">
+                    <span class="label">Budget:</span>
+                    <strong class="value">${{ "{:,.2f}".format(trip.budget) }}</strong>
+                </div>
+                <div class="metric-row">
+                    <span class="label">Duration:</span>
+                    <strong class="value">{{ trip.duration_days }} Days</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Grounding Data Form -->
+        <div class="glass-card form-card" style="flex: 1; display: flex; flex-direction: column;">
+            <h3 class="card-title">Attach <span class="gradient-text">Grounding Data</span></h3>
+            <p class="form-instructions">Attach local facts, documentation source, hotel bookings, flight schedules, or context guidelines.</p>
+            <form action="{{ url_for('new_grounding_data', trip_id=trip.id) }}" method="POST" class="dashboard-form" id="grounding-form" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="form-group">
+                    <label for="content_title">Content Title</label>
+                    <input type="text" id="content_title" name="content_title" class="form-input" 
+                           required minlength="2" placeholder="e.g. Flight Booking AA-2401">
+                </div>
+
+                <div class="form-group" style="flex: 1; display: flex; flex-direction: column;">
+                    <label for="raw_text_content">Raw Text Content</label>
+                    <textarea id="raw_text_content" name="raw_text_content" class="form-input textarea-input" 
+                              required placeholder="Paste massive travel documents here..." 
+                              style="min-height: 550px; font-size: 15px; flex: 1; resize: vertical;"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block btn-submit" style="margin-top: 1rem;">Attach Grounding Node</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Security Guard Monitor -->
+    <div class="kv-right-column" style="flex: 1; display: flex; flex-direction: column;">
+        <div class="glass-card security-card" style="flex: 1; display: flex; flex-direction: column;">
+            <h3 class="card-title">🛡️ Security Guard & MCP Triage Monitor</h3>
+            <div style="margin-bottom: 1.5rem; margin-top: 0.5rem;">
+                <span class="badge" id="safety-status-badge" style="background: rgba(40,167,69,0.2); color: #28a745; padding: 0.5rem 1rem; border-radius: 4px; box-shadow: 0 0 12px rgba(40,167,69,0.6); font-size: 1rem; font-weight: bold; transition: all 0.3s ease;">Safety Status: Active</span>
+            </div>
+            
+            <h4 style="font-size: 1rem; margin-bottom: 0.8rem; color: var(--text-secondary);">Google Developer Knowledge MCP Parsing Engine</h4>
+            <div class="terminal-log" id="mcp-terminal" style="background: rgba(5,20,5,0.8); color: #00ff00; font-family: 'Courier New', Courier, monospace; font-size: 14px; padding: 1rem; border-radius: 8px; height: 350px; overflow-y: auto; margin-bottom: 2rem; border: 1px solid rgba(0,255,0,0.3); text-shadow: 0 0 5px rgba(0,255,0,0.5);">
+                > System initialized...<br>
+                > Awaiting inputs...<br>
+            </div>
+            
+            <h4 style="font-size: 1rem; margin-bottom: 0.8rem; color: var(--text-secondary);">Human-in-the-Loop Review Queue</h4>
+            <div class="review-queue-container" style="flex: 1; overflow-y: auto; background: rgba(255,255,255,0.05); border-radius: 8px; padding: 1rem;">
+                <table class="table-minimal" style="width: 100%; font-size: 0.95rem; color: var(--text-primary); border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid rgba(255,255,255,0.2); text-align: left;">
+                            <th style="padding: 0.8rem 0.5rem;">ID</th>
+                            <th style="padding: 0.8rem 0.5rem;">Title</th>
+                            <th style="padding: 0.8rem 0.5rem; text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="review-queue-body">
+                        <tr>
+                            <td colspan="3" style="text-align: center; padding: 1rem; color: var(--text-secondary);">Loading pending items...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Workspace: Grounding Data Feed -->
+<section class="dashboard-main" style="margin: 0 2rem 2rem 2rem;">
+    <h2 class="section-title">Grounding <span class="gradient-text">Parameters</span></h2>
+    
+    {% set verified_nodes = trip.grounding_data | selectattr('status', 'equalto', 'Verified') | list %}
+    {% if verified_nodes %}
+        <div class="grounding-feed">
+            {% for node in verified_nodes %}
+                <article class="glass-card grounding-card" style="margin-bottom: 1rem;">
+                    <header class="grounding-header" style="display: flex; align-items: center;">
+                        <div class="grounding-info">
+                            <span class="grounding-badge" style="{% if node.status == 'Pending Verification' %}background: rgba(255,193,7,0.2); color: #ffc107;{% elif node.status == 'Rejected' %}background: rgba(220,53,69,0.2); color: #dc3545;{% endif %}">Node #{{ node.id }} ({{ node.status }})</span>
+                            <h3 class="grounding-title">{{ node.content_title }}</h3>
+                        </div>
+                        <div class="grounding-actions" style="margin-left: auto;">
+                            <button onclick="deleteGrounding({{ node.id }})" class="btn btn-danger" style="background: rgba(220,53,69,0.2); color: #dc3545; border: 1px solid rgba(220,53,69,0.5); padding: 0.3rem 0.6rem; font-size: 0.8rem; border-radius: 4px; cursor: pointer;">Delete</button>
+                        </div>
+                    </header>
+                    <div class="grounding-body">
+                        <pre class="raw-content" style="max-height: 200px; overflow-y: auto;">{{ node.raw_text_content }}</pre>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="glass-card empty-state">
+            <div class="empty-icon">📂</div>
+            <h3>No Grounding Data Attached</h3>
+            <p>There are no information nodes linked to this trip. Add documentation source nodes using the panel to ground your travel agent actions.</p>
+         {% endif %}
+</section>
+
+<!-- Inspect Document Modal Overlay -->
+<div id="inspect-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); z-index: 9999; justify-content: center; align-items: center;">
+    <div class="glass-card" style="width: 80%; max-width: 800px; max-height: 80vh; display: flex; flex-direction: column;">
+        <h3 class="card-title" style="margin-top: 0;">📄 Document Inspection</h3>
+        <div style="flex: 1; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 6px; margin: 1rem 0;">
+            <pre id="inspect-modal-content" style="white-space: pre-wrap; font-size: 0.9rem; color: #fff; margin: 0; font-family: monospace;"></pre>
+        </div>
+        <button type="button" class="btn btn-secondary btn-block" onclick="closeInspectModal()">Close Review</button>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const groundingForm = document.getElementById('grounding-form');
+        const mcpTerminal = document.getElementById('mcp-terminal');
+        const safetyBadge = document.getElementById('safety-status-badge');
+        
+        // Form submission simulation
+        if(groundingForm) {
+            groundingForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                // Simulate terminal output
+                mcpTerminal.innerHTML += '> Tokenizing inputs...<br>';
+                mcpTerminal.scrollTop = mcpTerminal.scrollHeight;
+                
+                setTimeout(() => {
+                    mcpTerminal.innerHTML += '> Context structure verified via ADK graph.<br>';
+                    mcpTerminal.scrollTop = mcpTerminal.scrollHeight;
+                    
+                    setTimeout(() => {
+                        mcpTerminal.innerHTML += '> Threat scan initiated...<br>';
+                        mcpTerminal.scrollTop = mcpTerminal.scrollHeight;
+                        
+                        // Safety badge pulse
+                        safetyBadge.style.boxShadow = '0 0 15px rgba(40,167,69,0.9)';
+                        
+                        setTimeout(() => {
+                            safetyBadge.style.boxShadow = '0 0 8px rgba(40,167,69,0.6)';
+                            // Submit form via fetch to the API route instead of the traditional POST
+                            const formData = new FormData(groundingForm);
+                            const payload = {
+                                trip_id: {{ trip.id }},
+                                content_title: formData.get('content_title'),
+                                raw_text_content: formData.get('raw_text_content')
+                            };
+                            
+                            fetch('/api/knowledge/add', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json'
+                                },
+                                body: JSON.stringify(payload)
+                            }).then(res => res.json()).then(data => {
+                                if(data.threat_detected) {
+                                    mcpTerminal.innerHTML += '> <span style="color: #dc3545;">[WARNING] Malicious payload detected. Flagged for HITL review.</span><br>';
+                                    safetyBadge.textContent = 'Safety Status: Alert';
+                                    safetyBadge.style.background = 'rgba(220,53,69,0.2)';
+                                    safetyBadge.style.color = '#dc3545';
+                                    safetyBadge.style.boxShadow = '0 0 8px rgba(220,53,69,0.6)';
+                                } else {
+                                    mcpTerminal.innerHTML += '> Document marked SAFE. Storing to vault...<br>';
+                                }
+                                mcpTerminal.scrollTop = mcpTerminal.scrollHeight;
+                                
+                                setTimeout(() => {
+                                    window.location.reload();
+                                }, 1500);
+                            }).catch(err => {
+                                mcpTerminal.innerHTML += '> <span style="color: #dc3545;">Error communicating with ADK Runtime.</span><br>';
+                                window.location.reload();
+                            });
+                        }, 800);
+                    }, 500);
+                }, 500);
+            });
+        }
+
+        // Fetch Review Queue
+        fetchReviewQueue();
+    });
+
+    function fetchReviewQueue() {
+        fetch('/api/knowledge/pending')
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('review-queue-body');
+                tbody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 1rem; color: var(--text-secondary);">No items pending review.</td></tr>';
+                    return;
+                }
+                
+                data.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+                    const encodedContent = encodeURIComponent(item.raw_text_content || "");
+                    
+                    tr.innerHTML = `
+                        <td style="padding: 0.4rem;">#${item.id}</td>
+                        <td style="padding: 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;">${escapeHtml(item.content_title)}</td>
+                        <td style="padding: 0.4rem; text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end;">
+                            <button onclick="inspectDocument(decodeURIComponent('${encodedContent}'))" class="btn" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff;">📄 Inspect Document</button>
+                            <button onclick="approveRecord(${item.id})" class="btn btn-primary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem;">Authorize</button>
+                            <button onclick="rejectRecord(${item.id})" class="btn btn-primary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; background: #dc3545; border-color: #dc3545;">Reject</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(err => {
+                console.error("Failed to load queue", err);
+            });
+    }
+
+    function inspectDocument(content) {
+        document.getElementById('inspect-modal-content').textContent = content;
+        document.getElementById('inspect-modal').style.display = 'flex';
+    }
+
+    function closeInspectModal() {
+        document.getElementById('inspect-modal').style.display = 'none';
+    }
+
+    function approveRecord(id) {
+        fetch(`/api/knowledge/${id}/approve`, {
+            method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.success) {
+                fetchReviewQueue();
+                window.location.reload(); 
+            } else {
+                alert('Approval failed: ' + data.error);
+            }
+        });
+    }
+
+    function rejectRecord(id) {
+        fetch(`/api/knowledge/${id}/reject`, {
+            method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.success) {
+                fetchReviewQueue();
+                window.location.reload(); 
+            } else {
+                alert('Rejection failed: ' + data.error);
+            }
+        });
+    }
+
+    function deleteGrounding(id) {
+        if (confirm("Are you sure you want to delete this grounding data?")) {
+            fetch(`/api/knowledge/${id}`, {
+                method: 'DELETE'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    alert('Deletion failed: ' + data.error);
+                }
+            });
+        }
+    }
+
+    function escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+{% endblock %}
